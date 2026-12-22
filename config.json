@@ -1,0 +1,19 @@
+{
+  "log_mode": "debug",
+  "batch_size": 24,
+  "benches": [
+    "Bench 1",
+    "Bench 2",
+    "Bench 3",
+    "Bench 4",
+    "Bench 5",
+    "Bench 6"
+  ],
+  "test_points": {
+    "1P": "test_points_1p.enc",
+    "3P": "test_points_3p.enc"
+  },
+  "limits_percent": {
+    "default": 2.0
+  }
+}
