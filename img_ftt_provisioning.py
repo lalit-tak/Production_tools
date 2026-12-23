@@ -331,8 +331,8 @@ if __name__ == "__main__":
             print(serial_config)
             logging.info(f"CPU Serial Number: {cpu_serial_num}")
             while True:
-                print ("<<<<<<<<<<<<<<<<<<<<<<<<<<<<............... 1-Ph FTT(FTT + Provisioning) Tool V 1.38.....................>>>>>>>>>>>>>>>>>>>")
-                logging.info ("<<<<<<<<<<<<<<<<<<<<<<<<<<<<............... 1-Ph FTT(FTT + Provisioning) Tool V 1.38.....................>>>>>>>>>>>>>>>>>>>")
+                print ("<<<<<<<<<<<<<<<<<<<<<<<<<<<<............... 1-Ph FTT(FTT + Provisioning) Tool V 1.44.....................>>>>>>>>>>>>>>>>>>>")
+                logging.info ("<<<<<<<<<<<<<<<<<<<<<<<<<<<<............... 1-Ph FTT(FTT + Provisioning) Tool V 1.44.....................>>>>>>>>>>>>>>>>>>>")
                 input("Press Enter to Start the Tool.......")
                 logging.info("\n-----------Start new batch--------------")
                 try:

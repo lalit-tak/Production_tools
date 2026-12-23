@@ -152,8 +152,6 @@ def get_system_mac_address(toolName):
     logging.info(f"In FTT, MAC Address of system: {mac}")
     return mac
 
-
-
 def get_header_column_map(sheet):
     """Read the header row (row 1) into {header_name: column_index}. Writing
     a row then becomes a name -> column lookup instead of relying on
@@ -163,7 +161,6 @@ def get_header_column_map(sheet):
         if cell.value is not None:
             header_map[cell.value] = col_idx
     return header_map
-
 
 def add_log_xlsc(log_entry):
     """Append one row to the log workbook from a dictionary-shaped
@@ -204,7 +201,6 @@ def add_log_xlsc(log_entry):
 
     wb.save(loc)
 
-
 def is_manufacturing_name_enabled(data_dict):
     """Config switch for the Set/Get Manufacturing Name steps
     ('MANUFACTURING_NAME_SET': 1 = run, 0 = skip). Accepts 1/0, "1"/"0"
@@ -215,7 +211,6 @@ def is_manufacturing_name_enabled(data_dict):
         value = value.strip().lower()
         return value not in ('0', 'false', 'no', 'off', '')
     return bool(value)
-
 
 def get_ftt_field_templates(meter_type, toolName, rf_prov, project='wb', manufacturing_name_enable=True):
     """
@@ -311,11 +306,30 @@ def get_ftt_field_templates(meter_type, toolName, rf_prov, project='wb', manufac
         'Set_GPRS_Protocol': 'Fail in Set GPRS Protocol',
         'Get_GPRS_Protocol': 'Fail in Get GPRS Protocol',
         'Verify_Voltage_Influence_Test': 'Fail in Voltage Influence Test',
+        'Set_Manufacturing_Year': 'Fail in Set Manufacturing Year',
+        'Get_Manufacturing_Year': 'Fail in Get Manufacturing Year',
+        'Set_Manufacturing_Month': 'Fail in Set Manufacturing Month',
+        'Get_Manufacturing_Month': 'Fail in Get Manufacturing Month',
         'factory_reset': 'Fail in Factory Reset',
         'Verify_Serial_No_Mismatch': 'Fail in Serial No Mismatch between Printed Meter Serial No and Inside Meter Serial No',
         'Live_version_Status': 'Fail in Live Version',
     }
 
+    if 'tata_delhi' in project.lower():
+        meter_info_keys += ['Manufacturing_Year', 'Manufacturing_Month']
+        result_steps += ['Set_Manufacturing_Year', 'Get_Manufacturing_Year', 'Set_Manufacturing_Month', 'Get_Manufacturing_Month']
+        fail_messages['Set_Manufacturing_Year'] = 'Fail in Set Manufacturing Year'
+        fail_messages['Get_Manufacturing_Year'] = 'Fail in Get Manufacturing Year'
+        fail_messages['Set_Manufacturing_Month'] = 'Fail in Set Manufacturing Month'
+        fail_messages['Get_Manufacturing_Month'] = 'Fail in Get Manufacturing Month'
+
+    # if 'tn' in project.lower():
+    #     result_steps += ['Set_TOD', 'Get_TOD']
+    #     meter_info_keys.append('Set_TOD_Val')
+    #     meter_info_keys.append('Get_TOD_Val')
+    #     fail_messages['Set_TOD'] = 'Fail in Set TOD'
+    #     fail_messages['Get_TOD'] = 'Fail in Get TOD'
+    
     if manufacturing_name_enable:
         result_steps += ['Set_Manufacturing_Name', 'Get_Manufacturing_Name']
         meter_info_keys.append('Manufacturing_Name')
@@ -436,7 +450,6 @@ def get_ftt_field_templates(meter_type, toolName, rf_prov, project='wb', manufac
 
     return meter_info_keys, result_keys, fail_messages
 
-
 def build_log_entry(mac, meter_info, test_result, bookName, fileName, com_port=None, provisioning_reason=''):
     """Bundle one port's results into a single dictionary instead of the
     old positional 5-item list [mac, MeterInfo, result_list, bookName,
@@ -458,7 +471,6 @@ def build_log_entry(mac, meter_info, test_result, bookName, fileName, com_port=N
         'com_port': com_port,
         'provisioning_reason': provisioning_reason,
     }
-
 
 def build_fail_messages(com_port, test_result, fail_message_lookup):
     """Named-key replacement for the old
@@ -500,7 +512,6 @@ def build_fail_messages(com_port, test_result, fail_message_lookup):
             text = fail_message_lookup.get(step_key, f"Fail in {step_key}")
             messages.append("COM Port {}: {}".format(text, com_port))
     return messages
-
 
 # Sentinel values written into the log when a step's real data was never
 # recorded (e.g. a retry loop's 3 attempts all raised an exception, so the
@@ -624,15 +635,15 @@ def enterSrNum_ftt(PROJECT):
             # scanning of barcode and taking serial no input
             try:
                 serial_num = ''
-                serial_num = input("Enter Meter Serial Num(ex-PO12345678): ")
+                serial_num = input("Enter Meter Serial Num(ex-TNGB123456): ")
                 # match=re.match(r'^[a-zA-Z]{4}\d{6}$',serial_num)
-                match = re.match(r'^PO\d{8}$', serial_num)
+                match = re.match(r'^TNGB\d{6}$', serial_num)
                 # print "type of serial_num = ",type(serial_num)
                 if  match:
-                    last_EIGHT_digits=serial_num[-8:]
+                    last_EIGHT_digits=serial_num[-6:]
                     return last_EIGHT_digits
                 else:
-                    raise ValueError("invalid  format of serial num please  enter in this format  (ex-PO12345678)")
+                    raise ValueError("invalid  format of serial num please  enter in this format  (ex-TNGB123456)")
             except ValueError as e:
                 print(f"Error during get serial number at start: {str(e)}")
                 logging.error(f"Error during get serial number at start: {str(e)}")
@@ -763,7 +774,6 @@ def rf_meter_provisioning(ser, com_port):
         prov_channel = nic_parameters_data.get('WIREPAS_NETWORK_CHANNEL', None)
     return prov_sucess, prov_channel
 
-
 DEFAULT_BAUDRATE = 9600
 
 def run_provisioning_worker(result_queue, provisioning_param):
@@ -814,39 +824,38 @@ def img_provisioning(data, img_id, gateway_id, com_port, com_ser ,baudrate = DEF
         if project.upper() == "GOMATI":
             user = "Gomati-Broker"
             password = "G0m@ti-Br0k3r!2024$"
-            # sync_apn = "polarisgomati"
             hostname = "broker.gomatimvvnl.in"
             ntp_addr = "wnms.gomatimvvnl.in"
         elif project.upper() == "SARYU":
             user = "Saryu-Broker"
             password = "S@ryu-Br0k3r!#V&2420$"
-            # sync_apn = "polarissaryu"
             hostname = "broker.saryumvvnl.in"
             ntp_addr = "wnms.saryumvvnl.in"
         elif project.upper() == "MANIPUR":
             user = "sangaibroker"
             password = "V3aSLGXkUy4o1CIBs"
-            # sync_apn = "polarissangai"
             hostname = "broker.sangaimspdcl.in"
             ntp_addr = "wnms.sangai.polarisgrids.com"
         elif project.upper() == "WB":
             user = "wbsedcl"
             password = "nU4Eq5rE2e"
-            # sync_apn = "polarissangai"
             hostname = "broker.hooghlywbsedcl.in"
             ntp_addr = "wnms.hooghlywbsedcl.in"
         elif project.upper() == "TN":
             user = "TNPDCL-Broker"
             password = "oJBUnxKCqPjXoWgCz3Jwojce"
-            # sync_apn = "polarissangai"
             hostname = "broker.private.tnpdcl.in"
             ntp_addr = "wnms.private.tnpdcl.in"
-        elif project.upper() == "TATA_DELHI":
+        elif project.upper() == "TN_PUBLIC":
             user = "TNPDCL-Broker"
             password = "oJBUnxKCqPjXoWgCz3Jwojce"
-            # sync_apn = "polarissangai"
-            hostname = "broker.private.tnpdcl.in"
-            ntp_addr = "wnms.private.tnpdcl.in"
+            hostname = "broker.tnpdcl.in"
+            ntp_addr = "wnms.tnpdcl.in"
+        elif project.upper() == "TATA_DELHI":
+            user = ""
+            password = ""
+            hostname = ""
+            ntp_addr = ""
         
         else:
             return {}, False, "No broker match"
@@ -975,6 +984,11 @@ def check_provisioning_status(provision_data, serial_config_json):
         if 'wbsedcl' not in  provision_data.get('WIREPAS_MQTT_USERNAME', '').lower():
             overall_result = "FAIL"
             reason = "Broker not found in provisioning"
+    elif 'tn' in serial_config_json.get('BROKER', '').lower():
+        if 'tn' not in  provision_data.get('WIREPAS_MQTT_USERNAME', '').lower():
+            overall_result = "FAIL"
+            reason = "Broker not found in provisioning"
+    
     else:
         if (serial_config_json.get('BROKER', '').lower() not in  provision_data.get('WIREPAS_MQTT_USERNAME', '').lower()):
             overall_result = "FAIL"
@@ -985,27 +999,45 @@ def check_provisioning_status(provision_data, serial_config_json):
     if 'GW_SIM1_ICCID' in provision_data.keys():
         sim1_id = provision_data.get("GW_SIM1_ICCID", '')
     
-    
-
-    if (sim1_id != '') and (sim2_id != ''):
-        # overall_result = "pass"
-        status_dict['PROVISIONING_STATUS'] = "pass"
-        if len(provision_data['GW_SIM1_ICCID']) > 19:
-            provision_data['GW_SIM1_ICCID'] = provision_data['GW_SIM1_ICCID'][:19]
-        
-        summary = wirepas_provisioning.print_provisioning_summary(provision_data)
-        print("Provisioning Status: \n",summary)
-        print(Fore.GREEN + "✅ IMG Provisioning Successfully Completed!")
-        print(Style.RESET_ALL)
+    if 'tn' in serial_config_json.get('BROKER', '').lower():
+        if (sim1_id != ''):
+            status_dict['PROVISIONING_STATUS'] = "pass"
+            if len(provision_data['GW_SIM1_ICCID']) > 19:
+                provision_data['GW_SIM1_ICCID'] = provision_data['GW_SIM1_ICCID'][:19]
+            
+            summary = wirepas_provisioning.print_provisioning_summary(provision_data)
+            print("Provisioning Status: \n",summary)
+            print(Fore.GREEN + "✅ IMG Provisioning Successfully Completed!")
+            print(Style.RESET_ALL)
+        else:
+            overall_result = "FAIL"
+            status_dict['PROVISIONING_STATUS'] = "fail"
+            reason = "sim not found in img provisioning"
+            summary = wirepas_provisioning.print_provisioning_summary(provision_data)
+            print("Provisioning Status: \n",summary)
+            print(Fore.RED + "❌ IMG Provisioning Failed! SIM not found")
+            print(Style.RESET_ALL)
+            # return result_dict, overall_result
     else:
-        overall_result = "FAIL"
-        status_dict['PROVISIONING_STATUS'] = "FAIL"
-        reason = "sim not found in img provisioning"
-        summary = wirepas_provisioning.print_provisioning_summary(provision_data)
-        print("Provisioning Status: \n",summary)
-        print(Fore.RED + "❌ IMG Provisioning Failed! SIM not found")
-        print(Style.RESET_ALL)
-        # return result_dict, overall_result
+        if (sim1_id != '') and (sim2_id != ''):
+            # overall_result = "pass"
+            status_dict['PROVISIONING_STATUS'] = "pass"
+            if len(provision_data['GW_SIM1_ICCID']) > 19:
+                provision_data['GW_SIM1_ICCID'] = provision_data['GW_SIM1_ICCID'][:19]
+            
+            summary = wirepas_provisioning.print_provisioning_summary(provision_data)
+            print("Provisioning Status: \n",summary)
+            print(Fore.GREEN + "✅ IMG Provisioning Successfully Completed!")
+            print(Style.RESET_ALL)
+        else:
+            overall_result = "FAIL"
+            status_dict['PROVISIONING_STATUS'] = "FAIL"
+            reason = "sim not found in img provisioning"
+            summary = wirepas_provisioning.print_provisioning_summary(provision_data)
+            print("Provisioning Status: \n",summary)
+            print(Fore.RED + "❌ IMG Provisioning Failed! SIM not found")
+            print(Style.RESET_ALL)
+            # return result_dict, overall_result
 
     return status_dict, overall_result, reason, provision_data
 
@@ -1152,6 +1184,7 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
                 return
             # mct_status = rtt_data.rtt_run(Pcb_serial_no, data_dict.get("MCT_PREVIOUS", 15), meter_type, toolName)
             mct_status = db_connect.fetch_by_pcb_serial(Pcb_serial_no, toolName.lower())
+            # mct_status = True
             print(mct_status)
             if not mct_status:
                 test_result['MCT_Test_Status'] = 'fail'
@@ -1169,11 +1202,13 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
             logging.info(f"Verify Serail Number Attempt: {4-retryCnt}, for com: {com_port}")
             try:
                 sr_num = cases.Verify_Serial_number()
+                logging.info(f"Duplicate serial number fetech: {sr_num}, for com: {com_port}")
                 if 'Fail' in sr_num:
                     meter_info['Duplicate_Serial_No'] = 'Fail'
                 else:
                     meter_info['Duplicate_Serial_No'] = str(sr_num)
                 Sr_num2=cases.Verify_Serial_number2()
+                logging.info(f"Again duplicate serial number fetech: {Sr_num2}, for com: {com_port}")
                 if Sr_num2.get('Result') == 'Pass':
                     test_result['get_duplicate_serial_num'] = 'pass'
                 else:
@@ -1185,7 +1220,7 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
                 logging.error(f"Error in verify serial Numebr com: {com_port}, error: {str(e)}")
                 retryCnt = retryCnt-1
 
-        # Check Calibration unlock status
+        # Calibration unlock
         retryCnt = 3
         while (retryCnt):
             logging.info(f"Calibration Unlock start Attempt: {4-retryCnt}, for com: {com_port}")
@@ -1213,7 +1248,7 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
                 else:
                     test_result['set_original_Meter_Serial_No'] = 'fail'
                 test_result['set_original_Meter_Serial_No_Retry_Count'] = '1'
-                logging.info(f"Sucessfully set meter serial number for com: {com_port}")
+                logging.info(f"Sucessfully set meter serial number response: {set_serial_num}, for com: {com_port}")
                 retryCnt = 0
             except Exception as e:
                 logging.error(f"Error in set meter serial numebr for com: {com_port}, error: {str(e)}")
@@ -1237,7 +1272,7 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
                     else:
                         test_result['get_serial_num_after_set'] = 'fail'
                 test_result['get_serial_num_after_set_Retry_Count'] = '1'
-                logging.info(f"Sucessfully verify meter serial number for com: {com_port}")
+                logging.info(f"Sucessfully verify meter serial number response: {sr_num}, for com: {com_port}")
                 retryCnt = 0
             except Exception as e:
                 logging.error(f"Error in again verigy meter serial numebr for com: {com_port}, error: {str(e)}")
@@ -1292,13 +1327,14 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
                     meter_info['Original_meter_address'] = 'Fail'
                 else:
                     meter_info['Original_meter_address'] = str(Meter_address)
+                logging.info(f"Meter serial number response: {Meter_address}, for com: {com_port}")
                 meter_addr2=cases.get_Meter_address2(str(METER_ADDRESS),int(sr_num))
                 if meter_addr2.get('Result') == 'Pass':
                     test_result['Verify_meter_address'] = 'pass'
                 else:
                     test_result['Verify_meter_address'] = 'fail'
                 test_result['Verify_meter_address_Retry_Count'] = '1'
-                logging.info(f"Sucessfully get meter address for com: {com_port}")
+                logging.info(f"Sucessfully get meter address response: {meter_addr2}, for com: {com_port}")
                 retryCnt = 0
             except Exception as e:
                 logging.error(f"Error to get meter address for com: {com_port}, error: {str(e)}")
@@ -1317,6 +1353,7 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
                     test_result['Verify_DLMS_Activation'] = 'fail'
                     logging.info(f"DLMS is not actiavte for com: {com_port}")
                 test_result['Verify_DLMS_Activation_Retry_Count'] = '1'
+                logging.info(f"check dlms response: {CHECK_DLMS_ACTIVATION}, for com: {com_port}")
                 retryCnt = 0
             except Exception as e:
                 logging.error(f"Error in check DLMS activation for com: {com_port}, error: {str(e)}")
@@ -1486,7 +1523,6 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
                 logging.error(f"Error in get 1p calibration cofficient for com: {com_port}, error: {str(e)}")
                 retryCnt = retryCnt-1
 
-
         # Set GPRS Protocol value
         retryCnt = 3
         while (retryCnt):
@@ -1511,13 +1547,13 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
             logging.info(f"Check GPRS Protocol Value for com: {com_port}, attempt: {4-retryCnt}")
             try:
                 get_gprs_prot=cases.get_gprs_protocol_val()
+                logging.info(f"GPRS protocol value for com: {com_port} = {get_gprs_prot}")
                 meter_info['GPRS_Protocol_Value'] = get_gprs_prot.get('gprs_proto', 'None')
                 if get_gprs_prot.get('Result').lower() == 'pass':
                     test_result['Get_GPRS_Protocol'] = 'pass'
                 else:
                     test_result['Get_GPRS_Protocol'] = 'fail'
                 test_result['Get_GPRS_Protocol_Retry_Count'] = '1'
-                logging.info(f"GPRS protocol value for com: {com_port} = {get_gprs_prot}")
                 retryCnt = 0
             except Exception as e:
                 logging.error(f"Error in get GPRS Protocol value for com: {com_port}, error: {str(e)}")
@@ -1548,6 +1584,95 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
             except Exception as e:
                 logging.error(f"Error in verify voltage for com: {com_port}, error: {str(e)}")
                 retryCnt = retryCnt-1
+
+        if 'tata' in data_dict.get('PROJECT', 'tata').lower():
+            manufact_year = datetime.datetime.now().strftime("%Y")
+            manufact_month = datetime.datetime.now().strftime("%m")
+            retryCnt = 3
+            while (retryCnt):
+                logging.info(f"Set Manufacturing Year for com: {com_port}, attempt: {4-retryCnt}")
+                try:
+                    print(f"Set Manufacturing Year: {manufact_year} for com: {com_port}")
+                    logging.info(f"Set Manufacturing Year: {manufact_year} for com: {com_port}")
+                    manufact_year_res = cases.Set_manufacturing_year(manufact_year)
+                    if manufact_year_res.get('Result').lower() == 'pass':
+                        test_result['Set_Manufacturing_Year'] = 'pass'
+                    else:
+                        test_result['Set_Manufacturing_Year'] = 'fail'
+                    test_result['Set_Manufacturing_Year_Retry_Count'] = '1'
+                    logging.info(f"Sucessfull get TATA project values for com: {com_port}")
+                    retryCnt = 0
+                except Exception as e:
+                    logging.error(f"Error in Set Manufacturing Year for com: {com_port}, error: {str(e)}")
+                    retryCnt = retryCnt-1
+
+            retryCnt = 3
+            while (retryCnt):
+                logging.info(f"Set Manufacturing Month for com: {com_port}, attempt: {4-retryCnt}")
+                try:
+                    print(f"Set Manufacturing Month: {manufact_month} for com: {com_port}")
+                    logging.info(f"Set Manufacturing Month: {manufact_month} for com: {com_port}")
+                    manufact_month_res = cases.Set_manufacturing_month(manufact_month)
+                    if manufact_month_res.get('Result').lower() == 'pass':
+                        test_result['Set_Manufacturing_Month'] = 'pass'
+                    else:
+                        test_result['Set_Manufacturing_Month'] = 'fail'
+                    test_result['Set_Manufacturing_Month_Retry_Count'] = '1'
+                    logging.info(f"Sucessfull get TATA project values for com: {com_port}")
+                    retryCnt = 0
+                except Exception as e:
+                    logging.error(f"Error in Set Manufacturing Month for com: {com_port}, error: {str(e)}")
+                    retryCnt = retryCnt-1
+
+
+
+            retryCnt = 3
+            while (retryCnt):
+                logging.info(f"Get Manufacturing Year for com: {com_port}, attempt: {4-retryCnt}")
+                try:
+                    print(f"Get Manufacturing Year: {manufact_year} for com: {com_port}")
+                    logging.info(f"Get Manufacturing Year: {manufact_year} for com: {com_port}")
+                    manufact_year_res = cases.Verify_manufacturing_year()
+                    if manufact_year_res.get('Result').lower() == 'pass':
+                        meter_info['Manufacturing_Year'] = manufact_year_res.get('value')
+                        if manufact_year_res.get('value') == manufact_year:
+                            test_result['Get_Manufacturing_Year'] = 'pass'
+                        else:
+                            test_result['Get_Manufacturing_Year'] = 'fail'
+                    else:
+                        meter_info['Manufacturing_Year'] = manufact_year_res.get('value')
+                        test_result['Get_Manufacturing_Year'] = 'fail'
+                    test_result['Get_Manufacturing_Year_Retry_Count'] = '1'
+                    logging.info(f"Sucessfull get Manufacturing Year for com: {com_port}")
+                    retryCnt = 0
+                except Exception as e:
+                    logging.error(f"Error in Get Manufacturing Year for com: {com_port}, error: {str(e)}")
+                    retryCnt = retryCnt-1
+
+            retryCnt = 3
+            while (retryCnt):
+                logging.info(f"Get Manufacturing Month for com: {com_port}, attempt: {4-retryCnt}")
+                try:
+                    manufact_month = datetime.datetime.now().strftime("%m")
+                    print(f"Get Manufacturing Month: {manufact_month} for com: {com_port}")
+                    logging.info(f"Get Manufacturing Month: {manufact_month} for com: {com_port}")
+                    manufact_month_res = cases.Verify_manufacturing_month()
+                    if manufact_month_res.get('Result').lower() == 'pass':
+                        meter_info['Manufacturing_Month'] = manufact_month_res.get('value')
+                        if manufact_month_res.get('value') == manufact_month:
+                            test_result['Get_Manufacturing_Month'] = 'pass'
+                        else:
+                            test_result['Get_Manufacturing_Month'] = 'fail'
+                    else:
+                        meter_info['Manufacturing_Month'] = manufact_month_res.get('value')
+                        test_result['Get_Manufacturing_Month'] = 'fail'
+                    test_result['Get_Manufacturing_Month_Retry_Count'] = '1'
+                    logging.info(f"Sucessfull get Manufacturing Month for com: {com_port}")
+                    retryCnt = 0
+                except Exception as e:
+                    logging.error(f"Error in Get Manufacturing Month for com: {com_port}, error: {str(e)}")
+                    retryCnt = retryCnt-1
+            
 
 
         # Set/Get Manufacturing Name only run when enabled in config
@@ -1597,6 +1722,7 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
                         meter_info['Manufacturing_Name'] = 'None'
                         test_result['Get_Manufacturing_Name'] = 'fail'
                         test_result['Get_Manufacturing_Name_Retry_Count'] = f'{3-retryCnt}'
+        
         else:
             logging.info(f"Manufacturing Name set/get skipped (disabled in config) for com: {com_port}")
 
@@ -1764,33 +1890,60 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
             periodic_push_ipv6 = "2406.da1a.565.f50d.c7ee.8336.ef46.ffc2,4059"
             event_push_ipv6 = "2406.da1a.565.f50d.c7ee.8336.ef46.ffc2,4059"
             meter_project = data_dict.get('PROJECT', 'wb').lower()
+            sim_apn = ''
             if meter_project == 'gomati':
                 periodic_push_ipv6 = "2406.da1a.565.f50d.c7ee.8336.ef46.ffc2,4059"
                 event_push_ipv6 = "2406.da1a.565.f50d.c7ee.8336.ef46.ffc2,4059"
+                sim_apn = 'polarisgomati'
             elif meter_project == 'saryu':
                 periodic_push_ipv6 = "2406.da1a.f52.c907.7a85.8dfe.a74d.c7da,4059"
                 event_push_ipv6 = "2406.da1a.f52.c907.7a85.8dfe.a74d.c7da,4059"
+                sim_apn = 'polarissaryu'
             elif meter_project == 'manipur':
                 periodic_push_ipv6 = "2406.da1a.ccf.9500.eeaa.4c65.58ae.63bb,4059"
                 event_push_ipv6 = "2406.da1a.ccf.9500.eeaa.4c65.58ae.63bb,4059"
+                sim_apn = 'polarissangai'
             elif meter_project == 'wb':
                 periodic_push_ipv6 = "2603.c021.4007.a000.db7a.c271.e6f8.c28d,4059"
                 event_push_ipv6 = "2603.c021.4007.a000.db7a.c271.e6f8.c28d,4059"
+                sim_apn = 'polarishooghly'
             elif meter_project == 'tn':
                 periodic_push_ipv6 = "2406.da1a.1bc9.cd03.0000.0000.0000.000a,4059"
                 event_push_ipv6 = "2406.da1a.1bc9.cd03.0000.0000.0000.000a,4059"
+                # sim_apn = 'airtelmeterv6'
+                sim_apn = 'dhuruva.mam'
             elif meter_project == 'tata_delhi':
                 periodic_push_ipv6 = "2405.0203.0502.0000.0000.0000.0000.0013,4059"
                 event_push_ipv6 = "2405.0203.0502.0000.0000.0000.0000.0013,4059"
+                sim_apn = 'tpwbairtelami'
             periodic_push_interval = "60"
 
             # Check GPRS connection
             retryCnt = 3
+            sim_time = datetime.datetime.now()
             while (retryCnt):
                 logging.debug(f"Checking GPRS Connection, attempt: {4 - retryCnt}, for com: {com_port}")
                 try:
                     check_gprs_conn = cases.get_meter_sim_and_sim_number(com_port, meter_type.lower())
                     logging.debug(f"Result of getting SIM details: {check_gprs_conn}, for com: {com_port}")
+                    sim_end_time = datetime.datetime.now()
+                    if (check_gprs_conn.get("Result").lower() != 'pass') or (check_gprs_conn.get("sim_result_value")[2].lower() != sim_apn):
+                        print(f"sim detection start time: {sim_time}, end time: {sim_end_time}, time taken: {(sim_end_time - sim_time).total_seconds()}")
+                        if (sim_end_time - sim_time).total_seconds() >= 120:
+                            logging.debug(f"sim detection start time: {sim_time}, end time: {sim_end_time}")
+                            logging.debug(f"Time Exceed to detect sim data, sim detection test fail for com: {com_port}, total taken time: {(sim_end_time - sim_time).total_seconds()}")
+                            test_result['Check_GPRS_Connection'] = 'fail'
+                            sim_values = check_gprs_conn.get('sim_result_value')
+                            meter_info['Active_Sim'] = str(sim_values[0])
+                            meter_info['SIM_NUM'] = str(sim_values[1])
+                            meter_info['APN'] = str(sim_values[2])
+                            meter_info['IMEI'] = str(sim_values[3])
+                            meter_info['Signal_Strength'] = str(sim_values[4])
+                            test_result['Check_GPRS_Connection_Retry_Count'] = '3'
+                            break
+                        else:
+                            time.sleep(1)
+                            continue
                     sim_values = check_gprs_conn.get('sim_result_value')
                     meter_info['Active_Sim'] = str(sim_values[0])
                     meter_info['SIM_NUM'] = str(sim_values[1])
@@ -1801,9 +1954,10 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
                         test_result['Check_GPRS_Connection'] = 'fail'
                     else:
                         test_result['Check_GPRS_Connection'] = 'pass'
+                    test_result['Check_GPRS_Connection_Retry_Count'] = '1'
                     retryCnt = 0
                 except Exception as e:
-                    logging.error(f"Error in MCT in worker4g func in checking GPRS connection: {str(e)}, for com: {com_port}")
+                    logging.error(f"Error in FTT in worker func in checking GPRS connection: {str(e)}, for com: {com_port}")
                     retryCnt = retryCnt - 1
                     if retryCnt == 0:
                         meter_info['Active_Sim'] = 'fail'
@@ -1812,6 +1966,7 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
                         meter_info['IMEI'] = 'fail'
                         meter_info['Signal_Strength'] = 'fail'
                         test_result['Check_GPRS_Connection'] = 'fail'
+                        test_result['Check_GPRS_Connection_Retry_Count'] = '3'
             
             # Set Periodic push ipv6 address value
             retryCnt = 3
@@ -1969,6 +2124,57 @@ def main_function(data_dict, com_port, meter_serial_num, input_pcb_no, input_nic
             except Exception as e:
                 logging.error(f"Error in factory reset for com: {com_port}, error: {str(e)}")
                 retryCnt = retryCnt-1
+
+        # if data_dict.get('PROJECT', 'wb').lower() == 'tn':
+        #     logging.info(f"Waiting for 8 sec for meter restart after factory reset")
+        #     print(f"Waiting for 8 sec for meter restart after factory reset")
+        #     time.sleep(8)
+        #     # set tod
+        #     retryCnt = 3
+        #     while (retryCnt):
+        #         logging.info(f"set TOD for com: {com_port}, attempt: {4-retryCnt}")
+        #         try:
+        #             set_tod_res = cases.set_tod("5,5,0,3,6,0,1,10,0,3,18,0,1,22,0,2")
+        #             meter_info['Set_TOD_Val'] = ['05:00:3', '06:00:1', '10:00:3', '18:00:1', '22:00:2']
+        #             if set_tod_res.get("Result").lower() == 'fail':
+        #                 test_result['Set_TOD'] = 'fail'
+        #             else:
+        #                 test_result['Set_TOD'] = 'pass'
+        #             retryCnt = 0
+        #             logging.info(f"set TOD for com: {com_port}, response: {set_tod_res}")
+        #         except Exception as e:
+        #             logging.error(f"Error in set TOD for com: {com_port}, error: {str(e)}")
+        #             retryCnt = retryCnt-1
+        #             if retryCnt == 0:
+        #                 test_result['Set_TOD'] = 'fail'
+        #     test_result['Set_TOD_Retry_Count'] = 4-retryCnt
+
+        #     # get tod
+        #     retryCnt = 3
+        #     while (retryCnt):
+        #         logging.info(f"Check TOD Value for com: {com_port}, attempt: {4-retryCnt}")
+        #         try:
+        #             get_tod_res = cases.get_tod()
+        #             meter_info['Get_TOD_Val'] = get_tod_res.get('tod', 'None')
+        #             if get_tod_res.get('Result').lower() == 'pass':
+        #                 if get_tod_res.get('tod', 'None') == ['05:00:3', '06:00:1', '10:00:3', '18:00:1', '22:00:2']:
+        #                     test_result['Get_TOD'] = 'pass'
+        #                 else:
+        #                     test_result['Get_TOD'] = 'fail'
+        #             else:
+        #                 test_result['Get_TOD'] = 'fail'
+        #             test_result['Get_TOD_Retry_Count'] = '1'
+        #             logging.info(f"TOD for com: {com_port} = {get_tod_res}")
+        #             retryCnt = 0
+        #         except Exception as e:
+        #             logging.error(f"Error in get TOD for com: {com_port}, error: {str(e)}")
+        #             retryCnt = retryCnt-1
+        #             if retryCnt == 0:
+        #                 meter_info['TOD'] = 'None'
+        #                 test_result['Get_TOD'] = 'fail'
+        #                 test_result['Get_TOD_Retry_Count'] = f'{3-retryCnt}'
+        
+
 
         # logging.info(f"Waiting for 8 sec for meter restart after factory reset")
         # time.sleep(8)
@@ -2421,17 +2627,17 @@ def run(data_dict, list_port, cpu_serial_num):
                     # scanning of barcode and taking serial no input
                     try:
                         serial_num = ''
-                        serial_num = input("Enter Meter Serial Num for COM{} Meter(ex-PO12345678): ".format(port))
+                        serial_num = input("Enter Meter Serial Num for COM{} Meter(ex-TNGB123456): ".format(port))
                         # match=re.match(r'^[a-zA-Z]{4}\d{6}$',serial_num)
-                        match = re.match(r'^PO\d{8}$', serial_num)
+                        match = re.match(r'^TNGB\d{6}$', serial_num)
                         # print "type of serial_num = ",type(serial_num)
                         if  match:
-                            sr_num_received = serial_num[-8:]
+                            sr_num_received = serial_num[-6:]
                             reentered_pcbs[port] = sr_num_received
                             break
                         else:
                             reentered_pcbs[port] = ""
-                            raise ValueError("invalid  format of serial num please  enter in this format  (ex-PO12345678)")
+                            raise ValueError("invalid  format of serial num please  enter in this format  (ex-TNGB123456)")
                     except ValueError as e:
                         logging.error(f"Error in Again scan meter serial number: {str(e)}")
                         print(f"Error in Again scan meter serial number: {str(e)}")
@@ -2673,9 +2879,14 @@ def run(data_dict, list_port, cpu_serial_num):
             else:
                 if (len(temp_result_dict)) > 0:       # if the result file is empty then don't upload to server
 
+                    # for uploADING DATA OF MCT TO DIRECT CLOUD
+                # ****************************************************************************************
+
 
                     import boto3
                     from botocore.exceptions import NoCredentialsError
+
+
 
                     def upload_to_aws(local_folder, bucket, s3_file,sub_folder, file_time,folder_name1, cpu_serial_num):
                         s3 = boto3.client('s3', aws_access_key_id=ACCESS_KEY,
@@ -2775,10 +2986,12 @@ def run(data_dict, list_port, cpu_serial_num):
     else:
         try:
             if (len(temp_result_dict)) > 0:       # if the result file is empty then don't upload to server
-
+                # for uploADING DATA OF MCT TO DIRECT CLOUD
+                # ****************************************************************************************
 
                 import boto3
                 from botocore.exceptions import NoCredentialsError
+
 
 
                 def upload_to_aws(local_folder, bucket, s3_file,sub_folder, file_time,folder_name1, cpu_serial_num):

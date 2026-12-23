@@ -65,8 +65,6 @@ class TestCasePCTMCT():
             if ((self.Len)==self.Len):
                 return self.return_dictionary_value(0,self.Fail)
 
-
-
     def Set_time_val(self):
         print("\nSending command to set ip time")
         for i in range(self.Len):
@@ -82,6 +80,7 @@ class TestCasePCTMCT():
             except:
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
+    
     def Set_md_reset(self):
         print("\nSending command to do MD Reset")
         for i in range(self.Len):
@@ -97,7 +96,6 @@ class TestCasePCTMCT():
             except:
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
-
 
     def Verify_time_val(self):
         print("\nSending command to verify time")
@@ -118,6 +116,79 @@ class TestCasePCTMCT():
                 print("Retry")
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
+
+    def Set_manufacturing_year(self, manufacturing_year_val = 0000):
+        print("\nSending command to Set manufacturing year:",manufacturing_year_val)
+        for i in range(self.Len):
+            try:
+                Setrating = self.network_api.set_manufacturing_year_dlms(Address(self.METER_ADDRESS),str(manufacturing_year_val))
+                print("Set_manufacturing_year:", manufacturing_year_val)
+                if Setrating == 'ok' or Setrating == 'Okay':
+                    return self.return_dictionary_value(i,self.Pass)
+                else:
+                    return self.return_dictionary_value(i,self.Fail)
+
+            except Exception as e:
+                print("Exception in Set_manufacturing_year", e)
+                if ((i+1)==self.Len):
+                    return self.return_dictionary_value(i,self.Fail)
+
+    def Set_manufacturing_month(self, manufacturing_month_val = 00):
+        print("\nSending command to Set manufacturing month:",manufacturing_month_val)
+        for i in range(self.Len):
+            try:
+                Setrating = self.network_api.set_mfg_month(Address(self.METER_ADDRESS),str(manufacturing_month_val))
+                print("Set_manufacturing_month:", manufacturing_month_val)
+                if Setrating == 'ok' or Setrating == 'Okay':
+                    return self.return_dictionary_value(i,self.Pass)
+                else:
+                    return self.return_dictionary_value(i,self.Fail)
+
+            except Exception as e:
+                print("Exception in Set_manufacturing_month", e)
+                if ((i+1)==self.Len):
+                    return self.return_dictionary_value(i,self.Fail)
+
+
+    def Verify_manufacturing_year(self):
+        print("\nSending command to verify manufacturing year")
+        return_dict = {}
+        for i in range(self.Len):
+            try:
+                GetYear = self.network_api.get_manufacturing_year_dlms(Address(self.METER_ADDRESS))
+                print("Get_Manufacturing_Year:",GetYear)
+                if GetYear:
+                    return {'Result': 'Pass','value': str(GetYear)}
+                    # return self.return_dictionary_value(i,self.Pass)
+                else:
+                    return {'Result': 'Fail','value': 'None'}
+                    # return self.return_dictionary_value(i,self.Fail)
+                    
+            except Exception as e:
+                print("Exception in Verify_manufacturing_year", e)
+                print("Retry")
+                if ((i+1)==self.Len):
+                    return {'Result': 'Fail','value': 'None'}
+    
+    def Verify_manufacturing_month(self):
+        print("\nSending command to verify manufacturing month")
+        return_dict = {}
+        for i in range(self.Len):
+            try:
+                GetMonth = self.network_api.get_mfg_month(Address(self.METER_ADDRESS))
+                print("Get_Manufacturing_Month:",GetMonth)
+                if GetMonth:
+                    return {'Result': 'Pass','value': str(GetMonth)}
+                    # return self.return_dictionary_value(i,self.Pass)
+                else:
+                    return {'Result': 'Fail','value': 'None'}
+                    
+            except Exception as e:
+                print("Exception in Verify_manufacturing_month", e)
+                print("Retry")
+                if ((i+1)==self.Len):
+                    return {'Result': 'Fail','value': 'None'}
+
                 
 
     def Factory_reset_val(self):
@@ -168,6 +239,7 @@ class TestCasePCTMCT():
             except:    
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)   
+    
     def metering_mode_set(self,mode):
         if (mode==1):
             print("\n sending command to set metering mode 1")
@@ -178,7 +250,6 @@ class TestCasePCTMCT():
             print("metering mode is changed ")
         else:
             print("metering mode is not changed")
-
 
     def relay_mode_set(self,mode):
         print("\nsending command to set relay state 5")
@@ -208,7 +279,6 @@ class TestCasePCTMCT():
             except:    
                 if ((i+1)==self.Len):
                     return float(0.0)
-
 
     def Verify_Current(self,Minvalue,Maxvalue,IsOff = False):
         print("\nSending command to do verify current")
@@ -258,23 +328,6 @@ class TestCasePCTMCT():
                 print("Exception in verify_voltage", e)
                 if ((i+1)==self.Len):
                     return float(0.0)     
-
-    # def Verify_Energy_value(self):
-    #     print("\nSending command to do verify energy")
-    #     for i in range(self.Len):
-    #         try:
-    #             energy = self.network_api.get_1p_metering_data(Address(self.METER_ADDRESS))
-    #             VoltageV = energy.return_params["activeHr_energy_imp"]
-    #             print("Verify energy:",VoltageV)
-    #             if float(VoltageV) <= (0.1):
-    #                 return self.return_dictionary_value(i,self.Pass)
-
-    #             else:
-    #                 return self.return_dictionary_value(i,self.Fail)    
-                
-    #         except:    
-    #             if ((i+1)==self.Len):
-    #                 return self.return_dictionary_value(i,self.Fail)                
 
     def Calibration_unLock(self):
         print("\nSending command to do Calibration_unLock")
@@ -343,7 +396,6 @@ class TestCasePCTMCT():
                             'value': None
                         }
     
-
     def lag_only_mode_write(self):
         print("\nSending command to set lag only mode")
         for i in range(self.Len):
@@ -357,7 +409,8 @@ class TestCasePCTMCT():
                 else:
                     return self.return_dictionary_value(i,self.Fail)    
                 
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in lag only mode write: {str(e)}")    
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
 
@@ -377,11 +430,11 @@ class TestCasePCTMCT():
                 else:
                     return self.return_dictionary_value(i,self.Fail)    
                 
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in verify calibration status: {str(e)}")
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
                                       
-
     def Verify_Relay_State(self):
         print("\nSending command to do verify Relay state")
         for i in range(self.Len):
@@ -394,7 +447,8 @@ class TestCasePCTMCT():
                 else:
                     return self.return_dictionary_value(i,self.Fail)    
                 
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in verify relay state: {str(e)}")
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail) 
 
@@ -410,7 +464,8 @@ class TestCasePCTMCT():
                 else:
                     return self.return_dictionary_value(i,self.Fail)    
                 
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in set serial number: {str(e)}")
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
     
@@ -426,10 +481,10 @@ class TestCasePCTMCT():
                 else:
                     return self.return_dictionary_value(i,self.Fail)    
                 
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in set nic pcb number: {str(e)}")
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
-
 
     def Verify_Serial_number(self):
         print("\nSending command to do verify Serial number")
@@ -449,7 +504,8 @@ class TestCasePCTMCT():
                     print ("Serial No not set in Meter")
                     return SerialNumber
                     # return self.return_dictionary_value(i,self.Fail)    
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in verify serial number: {str(e)}")
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
 
@@ -471,7 +527,8 @@ class TestCasePCTMCT():
                 else:
                     return self.return_dictionary_value(i,self.Fail)    
                 
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in verify serial number: {str(e)}")
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)  
 
@@ -491,10 +548,9 @@ class TestCasePCTMCT():
                     return "Fail"    
                 
             except Exception as e:
-                print("Exception in Nic_PCB_No",e)
+                print(f"Error in testcaseveriffunc in verify Nic PCB number: {str(e)}")
                 if ((i+1)==self.Len):
                     return "Fail" 
-
 
     def get_Meter_address(self,MetrAddress):
         print("\nSending command to get meter address")
@@ -511,7 +567,8 @@ class TestCasePCTMCT():
                     return 'Fail'
                     # return self.return_dictionary_value(i,self.Fail)    
                 
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in get meter address: {str(e)}")
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
 
@@ -528,7 +585,8 @@ class TestCasePCTMCT():
                 else:
                     return self.return_dictionary_value(i,self.Fail)    
                 
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in get meter address 2: {str(e)}")
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
 
@@ -544,7 +602,8 @@ class TestCasePCTMCT():
                 else:
                     return self.return_dictionary_value(i,self.Fail)    
                 
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in verify meter address: {str(e)}")
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)                                              
 
@@ -564,7 +623,8 @@ class TestCasePCTMCT():
                     print("hello")
                     return self.return_dictionary_value(i,self.Fail)    
             
-            except:    
+            except Exception as e:
+                print(f"Error in testcaseveriffunc in verify battery voltage: {str(e)}")
                 if ((i+1)==self.Len):
                     print("hiiii")
                     return self.return_dictionary_value(i,self.Fail)     
@@ -703,14 +763,14 @@ class TestCasePCTMCT():
         print("\nSending command to get Manufacturing Name: ")
         get_manufacturing_dict = {
             "Result": 'fail',
-            'manufacturing_name': 0
+            'manufacturing_name': 'None'
         }
         for i in range(self.Len):
             try:
                 Getmanufacturing_name = self.network_api.get_manufacturing_name(Address(self.METER_ADDRESS))
                 print("Get Manufacturing Name:",Getmanufacturing_name)
                 get_manufacturing_dict["manufacturing_name"] = Getmanufacturing_name
-                if Getmanufacturing_name:
+                if str(Getmanufacturing_name) in {'0', '1'}:
                     get_manufacturing_dict["Result"] = 'pass'
                     return get_manufacturing_dict
                 else:
@@ -721,6 +781,48 @@ class TestCasePCTMCT():
                 if ((i+1)==self.Len):
                     get_manufacturing_dict["manufacturing_name"] = 'None'
                     return get_manufacturing_dict
+
+
+    def set_tod(self, index_val):
+        print("\nSending command to set TOD: ",index_val)
+        for i in range(self.Len):
+            try:
+                SetTod = self.network_api.set_tod_with_zone(Address(self.METER_ADDRESS),index_val)
+                print("Set TOD:",SetTod)
+                if (SetTod == 'ok') or (SetTod == 'Okay'):
+                    return self.return_dictionary_value(i,self.Pass)
+                else:
+                    return self.return_dictionary_value(i,self.Fail)
+
+            except Exception as e:
+                print("Exception in Set TOD", e)
+                if ((i+1)==self.Len):
+                    return self.return_dictionary_value(i,self.Fail)
+
+    def get_tod(self):
+        print("\nSending command to get TOD: ")
+        get_manufacturing_dict = {
+            "Result": 'fail',
+            'tod': 'None'
+        }
+        for i in range(self.Len):
+            try:
+                GetTod = self.network_api.get_tod_with_zone_passive(Address(self.METER_ADDRESS))
+                print("Get TOD:",GetTod)
+                get_manufacturing_dict["tod"] = GetTod
+                if GetTod:
+                    get_manufacturing_dict["Result"] = 'pass'
+                    return get_manufacturing_dict
+                else:
+                    return get_manufacturing_dict
+
+            except Exception as e:
+                print("Exception in Get TOD", e)
+                if ((i+1)==self.Len):
+                    get_manufacturing_dict["tod"] = 'None'
+                    return get_manufacturing_dict
+
+    
 
     def set_periodic_push_val(self,ipv6_val):
         print("\nSending command to set Periodic Push IPV6: ",ipv6_val)
@@ -978,7 +1080,7 @@ class TestCasePCTMCT():
                     return_list.append(dcuParams["SIM_NUM"])
                     apn_number = str(dcuParams["APN"])
                     # apn_number = apn_number.split('"')[0]
-                    apn_number.replace('"', '')
+                    apn_number = apn_number.replace('"', '')
                     return_list.append(apn_number)
                     imei = str(dcuParams["IMEI"])
                     return_list.append(imei)
@@ -1225,97 +1327,3 @@ class TestCasePCTMCT():
             except:
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)       
-
-    # def Get_dcu_gateway_val(self):
-    #     print "\nSending command to Verify dcu gateway"
-    #     return_dict = {}
-    #     for i in range(self.Len):
-    #         try:
-    #             Setnum = self.network_api.get_dcu_gateway_mode(Address(self.METER_ADDRESS))
-    #             print "Get_dcu_gateway_mode:",Setnum
-    #             if int(Setnum) == 1:
-    #                 return_dict["Result"] = 'Pass'
-    #                 return_dict["Retries"] = i+1
-    #                 return return_dict
-    #             else:
-    #                 return_dict["Result"] = 'Fail'
-    #                 return_dict["Retries"] = i+1
-    #                 return return_dict    
-    #         except:
-    #             if ((i+1)==self.Len):
-    #                 return_dict["Result"] = 'Fail'
-    #                 return_dict["Retries"] = i+1
-                
-    #     return return_dict 
-
-    # def Get_dcu_protocol_val(self):
-    #     print "\nSending command to Verify dcu protocol"
-    #     return_dict = {}
-    #     for i in range(self.Len):
-    #         try:
-    #             Setnum = self.network_api.get_dcu_protocol_mode(Address(self.METER_ADDRESS))
-    #             print "Get_dcu_protocol_val:",Setnum
-    #             if int(Setnum) == 1:
-    #                 return_dict["Result"] = 'Pass'
-    #                 return_dict["Retries"] = i+1
-    #                 return return_dict
-    #             else:
-    #                 return_dict["Result"] = 'Fail'
-    #                 return_dict["Retries"] = i+1
-    #                 return return_dict    
-    #         except:
-    #             if ((i+1)==self.Len):
-    #                 return_dict["Result"] = 'Fail'
-    #                 return_dict["Retries"] = i+1
-                
-    #     return return_dict 
-
-    # def Set_dcu_address_val(self,index_val):
-    #     return_dict = {}
-    #     for i in range(self.Len):
-    #         try:
-    #             Setnum = self.network_api.set_dcu_address(Address(self.METER_ADDRESS), index_val)
-    #             # print "Set",Setnum
-    #             if (Setnum == 'ok') or (Setnum == 'Okay'):
-    #                 return_dict["Result"] = 'Pass'
-    #                 return_dict["Retries"] = i+1
-    #                 return return_dict
-    #             else:
-    #                 return_dict["Result"] = 'Fail'
-    #                 return_dict["Retries"] = i+1
-    #                 return return_dict    
-    #         except:
-    #             if ((i+1)==self.Len):
-    #                 return_dict["Result"] = 'Fail'
-    #                 return_dict["Retries"] = i+1
-                
-    #     return return_dict 
-
-    # def SetRfModuleType(self, RfmoduleType):
-    #     erase_block  = False # erase multiple of 0x10000
-    #     erase_sector = True  # erase multiple of 0x1000
-    #     MAGIC_ADDRESS = 0x00fdb000   #address of RF module type store
-    #     flash_io_dcu = self.network_api.my_flash_io_master_dcu
-
-    #     flash_io_dcu.erase(Address("255.255.255.255"), 4059, erase_sector) 
-    #     time.sleep(1)
-    #     if RfmoduleType == 'TM':
-    #         Mod = ['T','M','M','T']
-    #         magicPck=bytearray(Mod)
-    #     else:
-    #         Mod = ['W','P','P','W']
-    #         magicPck=bytearray(Mod) 
-    #     for j in range(self.Len):       
-    #         value =  flash_io_dcu.writeData(Address("255.255.255.255"), start_address = MAGIC_ADDRESS, data = magicPck)
-    #         if (value == 'ok') or (value == 'Okay'):
-    #             time.sleep(1)
-    #             returnData = flash_io_dcu.read(Address("255.255.255.255"), start_address = MAGIC_ADDRESS,length = 4) 
-    #             for i in range(4,8):
-    #                 if hex(returnData[i]) == hex(ord(Mod[i-4])):
-    #                     if i == 9:
-    #                         j = j + self.Len
-                                    
-
-
-
-#     
