@@ -14,7 +14,6 @@ import openpyxl
 from colorama import Fore, Style, init
 import sys
 import os
-import easygui
 import pythoncom
 import win32com.client
 import threading
@@ -207,12 +206,14 @@ def get_pct_field_templates(meter_type, toolName, is_rf_prov):
         fail_messages['Open Tunnel Mode'] = 'Fail in Open Tunnel Mode'
         fail_messages['Set Provisioning to ch_9'] = 'Fail in Provisioning to ch 9'
 
-    result_steps += ['Meter PCB Serial Numebr Check']
+    result_steps += ['Meter PCB Serial Numebr Check', 'Nic PCB Serial Number Check']
+    fail_messages['Meter PCB Serial Numebr Check'] = 'Fail in Meter PCB Serial Numebr Check'
+    fail_messages['Nic PCB Serial Number Check'] = 'Fail in Nic PCB Serial Number Check'
 
     result_keys = []
     for step in result_steps:
         result_keys.append(step)
-        if step != 'Meter PCB Serial Numebr Check':
+        if step not in ('Meter PCB Serial Numebr Check', 'Nic PCB Serial Number Check'):
             result_keys.append(f"{step}_Retry_Count")
 
     return meter_info_keys, result_keys, fail_messages
@@ -357,20 +358,29 @@ def get_system_mac_address(toolName):
     mac = "None"
     try:
         if sys.platform == 'win32':
-            for line in os.popen("ipconfig /all"):
-                if line.lstrip().startswith('Physical Address'):
-                    mac = line.split(':')[1].strip().replace('-',':')
-                    break
+            current_header = ""
+            for raw_line in os.popen("ipconfig /all"):
+                line = raw_line.rstrip('\n')
+                if not line.strip():
+                    continue
+                if line == line.lstrip():          # unindented line = new adapter section header
+                    current_header = line.strip()
+                    continue
+                stripped = line.lstrip()
+                if stripped.startswith('Physical Address') and ':' in stripped:
+                    if current_header.lower().startswith('ethernet adapter'):
+                        value = stripped.split(':', 1)[1].strip()
+                        if value:
+                            mac = value.replace('-', ':')
+                            break
         else:
             for line in os.popen("/sbin/ifconfig"):
                 if line.find('Ether') > -1:
                     mac = line.split()[4]
                     break
-        # print "Mac Address : ",mac
-    except:
-        msg = "MAC ADDRESS NOT FOUND"
-        easygui.msgbox(msg, title = (str(toolName)+str("|| GRAMPOWER")))#title="METER CUSTOMISATION TOOL || GRAMPOWER")
-        sys.exit("Restart Tool")
+    except Exception as e:
+        logging.error("Error in get mac address")
+    logging.info(f"In MCT, MAC Address of system: {mac}")
     return mac
 
 def setup_logger(enable_file_log=False):
@@ -678,7 +688,7 @@ def main_function(com_port, data_json, meter_serial_num, pcb_serial_num, Nic_pcb
                     print("ser close for port : {}".format(com_port))
                     logging.error(f"Com port is close, COM: {com_port}")
                     abort_flag.set()
-                    # return
+                    return
                 retryCnt = 0
             except Exception as e:
                 logging.info(f"Error to check com port status attempt{4-retryCnt}, error: {str(e)}, for com: {com_port}")
@@ -710,7 +720,7 @@ def main_function(com_port, data_json, meter_serial_num, pcb_serial_num, Nic_pcb
             test_result['Factory Reset_Retry_Count'] = 4-retryCnt
             time.sleep(data_json.get("Fact_Reset_sleepTime", 5))
 
-        # Check Calibration unlock status
+        # Calibration unlock
         retryCnt = 3
         while (retryCnt):
             logging.info(f"Calibration Unlock start for com: {com_port}")
@@ -869,35 +879,6 @@ def main_function(com_port, data_json, meter_serial_num, pcb_serial_num, Nic_pcb
 
         # Verify Current Befor Relay Off
         # without better meter pct relay off code
-        # retryCnt = 3
-        # while (retryCnt):
-        #     logging.info(f"Verify Current for com: {com_port}, attempt: {4-retryCnt}")
-        #     try:
-        #         check_current_on = cases.Verify_Current(float(data_json.get("I_PHASE_MIN", 0.0)),float(data_json.get("I_PHASE_MAX", 0.0)),IsOff = False)
-        #         logging.info(f"Verify Current for com: {com_port}, response: {check_current_on}, retry count: {4-retryCnt}")
-        #         if check_current_on.get("Result").lower() == 'fail':
-        #             meter_info['CurrentV_with_Relay_On'] = str(check_current_on.get('CurrentV', 'None'))
-        #             meter_info['CurrentN_with_Relay_On'] = str(check_current_on.get('CurrentN', 'None'))
-        #             meter_info['Live_Tamper_with_Relay_On'] = str(check_current_on.get('live_tamper', 'None'))
-        #             test_result['Verify Current with Relay On'] = 'fail'
-
-        #         else:
-        #             meter_info['CurrentV_with_Relay_On'] = str(check_current_on.get('CurrentV', 'None'))
-        #             meter_info['CurrentN_with_Relay_On'] = str(check_current_on.get('CurrentN', 'None'))
-        #             meter_info['Live_Tamper_with_Relay_On'] = str(check_current_on.get('live_tamper', 'None'))
-        #             test_result['Verify Current with Relay On'] = 'pass'
-        #         break
-        #         # retryCnt = 0
-        #     except Exception as e:
-        #         logging.error(f"Error in Verify Current for com: {com_port}, error: {str(e)}")
-        #         retryCnt = retryCnt-1
-        #         if retryCnt == 0:
-        #             meter_info['CurrentV_with_Relay_On'] = 'None'
-        #             meter_info['CurrentN_with_Relay_On'] = 'None'
-        #             meter_info['Live_Tamper_with_Relay_On'] = 'None'
-        #             test_result['Verify Current with Relay On'] = 'fail'
-        # test_result['Verify Current with Relay On_Retry_Count'] = 4-retryCnt
-        
         retryCnt = 3
         while (retryCnt):
             logging.info(f"Verify Current for com: {com_port}, attempt: {4-retryCnt}")
@@ -909,18 +890,13 @@ def main_function(com_port, data_json, meter_serial_num, pcb_serial_num, Nic_pcb
                     meter_info['CurrentN_with_Relay_On'] = str(check_current_on.get('CurrentN', 'None'))
                     meter_info['Live_Tamper_with_Relay_On'] = str(check_current_on.get('live_tamper', 'None'))
                     test_result['Verify Current with Relay On'] = 'fail'
-                    if check_current_on.get("Retries",4) == data_json.get("RETRIES", 4):
-                        break
-                    else:
-                        retryCnt = retryCnt-1
-                        time.sleep(3)
 
                 else:
                     meter_info['CurrentV_with_Relay_On'] = str(check_current_on.get('CurrentV', 'None'))
                     meter_info['CurrentN_with_Relay_On'] = str(check_current_on.get('CurrentN', 'None'))
                     meter_info['Live_Tamper_with_Relay_On'] = str(check_current_on.get('live_tamper', 'None'))
                     test_result['Verify Current with Relay On'] = 'pass'
-                    break
+                break
                 # retryCnt = 0
             except Exception as e:
                 logging.error(f"Error in Verify Current for com: {com_port}, error: {str(e)}")
@@ -931,6 +907,41 @@ def main_function(com_port, data_json, meter_serial_num, pcb_serial_num, Nic_pcb
                     meter_info['Live_Tamper_with_Relay_On'] = 'None'
                     test_result['Verify Current with Relay On'] = 'fail'
         test_result['Verify Current with Relay On_Retry_Count'] = 4-retryCnt
+        
+        # # Verify Current Befor Relay Off
+        # retryCnt = 3
+        # while (retryCnt):
+        #     logging.info(f"Verify Current for com: {com_port}, attempt: {4-retryCnt}")
+        #     try:
+        #         check_current_on = cases.Verify_Current(float(data_json.get("I_PHASE_MIN", 0.0)),float(data_json.get("I_PHASE_MAX", 0.0)),IsOff = False)
+        #         logging.info(f"Verify Current for com: {com_port}, response: {check_current_on}, retry count: {4-retryCnt}")
+        #         if check_current_on.get("Result").lower() == 'fail':
+        #             meter_info['CurrentV_with_Relay_On'] = str(check_current_on.get('CurrentV', 'None'))
+        #             meter_info['CurrentN_with_Relay_On'] = str(check_current_on.get('CurrentN', 'None'))
+        #             meter_info['Live_Tamper_with_Relay_On'] = str(check_current_on.get('live_tamper', 'None'))
+        #             test_result['Verify Current with Relay On'] = 'fail'
+        #             if check_current_on.get("Retries",4) == data_json.get("RETRIES", 4):
+        #                 break
+        #             else:
+        #                 retryCnt = retryCnt-1
+        #                 time.sleep(3)
+
+        #         else:
+        #             meter_info['CurrentV_with_Relay_On'] = str(check_current_on.get('CurrentV', 'None'))
+        #             meter_info['CurrentN_with_Relay_On'] = str(check_current_on.get('CurrentN', 'None'))
+        #             meter_info['Live_Tamper_with_Relay_On'] = str(check_current_on.get('live_tamper', 'None'))
+        #             test_result['Verify Current with Relay On'] = 'pass'
+        #             break
+        #         # retryCnt = 0
+        #     except Exception as e:
+        #         logging.error(f"Error in Verify Current for com: {com_port}, error: {str(e)}")
+        #         retryCnt = retryCnt-1
+        #         if retryCnt == 0:
+        #             meter_info['CurrentV_with_Relay_On'] = 'None'
+        #             meter_info['CurrentN_with_Relay_On'] = 'None'
+        #             meter_info['Live_Tamper_with_Relay_On'] = 'None'
+        #             test_result['Verify Current with Relay On'] = 'fail'
+        # test_result['Verify Current with Relay On_Retry_Count'] = 4-retryCnt
 
         # Meter Relay off
         retryCnt = 3
@@ -1385,7 +1396,7 @@ def main_function(com_port, data_json, meter_serial_num, pcb_serial_num, Nic_pcb
         # that ultimately re-enters correctly and passes. Exclude it from
         # this fill so it stays genuinely absent from test_result until
         # run() sets it for real.
-        fill_missing_fields(entry, meter_info_keys, [k for k in result_keys if k != 'Meter PCB Serial Numebr Check'])
+        fill_missing_fields(entry, meter_info_keys, [k for k in result_keys if k not in ('Meter PCB Serial Numebr Check', 'Nic PCB Serial Number Check')])
         result_log[com_port.lower()] = entry
 
         time.sleep(0.1)
@@ -1479,13 +1490,13 @@ def run(data_json, list_port):
                 logging.info(f"Wrong position of com port scanned please scan meter at position {i+1}")
 
         while True:
-            meter_pcb = input("Eneter Meter PCB serial No (Ex.(FOR PCB P24101301000000100210000001...... etc): ")
-            # Meter_pcb_serial_no1=input("Eneter Meter PCB serial No (Ex.FOR PCB V1.6.1 --- R161XXXX AND FOR PCB V1.6.4 -- P24101301000000100210000001...... etc): ")
+            meter_pcb = input("Eneter Meter PCB serial No (Ex.(FOR PCB P27101301000000100210000001...... etc): ")
+            # Meter_pcb_serial_no1=input("Eneter Meter PCB serial No (Ex.FOR PCB V1.6.1 --- R161XXXX AND FOR PCB V1.6.4 -- P27101301000000100210000001...... etc): ")
             if ((str(meter_pcb[0:4]) == 'R161') or (str(meter_pcb[0:4]) == 'r161') or (str(meter_pcb[9:16]) == str(data_json.get("Main_PCB_SFG_Prefix", 0000000)))):
                 break
             else:
-                print("Invalid Format of Meter PCB Serial Num,Enter in this Format(Ex.FOR PCB V1.6.1 --- R161XXXX AND FOR PCB V1.6.4 -- P24101301000000100210000001...... etc)")
-                logging.info(f"Invalid Format of Meter PCB Serial Num at position {i+1},Enter in this Format(Ex.FOR PCB V1.6.1 --- R161XXXX AND FOR PCB V1.6.4 -- P24101301000000100210000001...... etc)")
+                print("Invalid Format of Meter PCB Serial Num,Enter in this Format(Ex.FOR PCB V1.6.1 --- R161XXXX AND FOR PCB V1.6.4 -- P27101301000000100210000001...... etc)")
+                logging.info(f"Invalid Format of Meter PCB Serial Num at position {i+1},Enter in this Format(Ex.FOR PCB V1.6.1 --- R161XXXX AND FOR PCB V1.6.4 -- P27101301000000100210000001...... etc)")
 
         while True:
             if((len(meter_pcb)>12) and str(meter_pcb[-8:]).isdigit()) :
@@ -1499,12 +1510,12 @@ def run(data_json, list_port):
                 return
 
         while True:
-            nic_pcb = input("Eneter NIC PCB serial No (Ex. P24101301000000400310000001 etc): ")
+            nic_pcb = input("Eneter NIC PCB serial No (Ex. P27101301000000400310000001 etc): ")
             if((str(nic_pcb[0:4]) == 'R154') or (str(nic_pcb[0:4]) == 'r154') or (str(nic_pcb[0:4]) == 'r144') or (str(nic_pcb[0:4]) == 'R144') or (str(nic_pcb[9:16]) == str(data_json.get("NIC_PCB_SFG_PREFIX", 0000000)))):
                 break
             else:
-                print("Invalid Format of NIC PCB Serial Num,Enter in this Format(Ex.R154XXXX...... or P24101301000000400310000001 or R144XXXX......etc)")
-                logging.info(f"Invalid Format of NIC PCB Serial Num at {i+1} position,Enter in this Format(Ex.R154XXXX...... or P24101301000000400310000001 or R144XXXX......etc)")
+                print("Invalid Format of NIC PCB Serial Num,Enter in this Format(Ex.R154XXXX...... or P27101301000000400310000001 or R144XXXX......etc)")
+                logging.info(f"Invalid Format of NIC PCB Serial Num at {i+1} position,Enter in this Format(Ex.R154XXXX...... or P27101301000000400310000001 or R144XXXX......etc)")
 
         port_inputs.append((com_port.lower(), meter_serial, meter_pcb, nic_pcb))
 
@@ -1565,6 +1576,7 @@ def run(data_json, list_port):
     logging.info("\n========== VERIFY PCB SERIAL NUMBER ==========\n")
 
     reentered_pcbs = {}
+    reentered_nic_pcbs = {}
     if len(result_dict) != 0:
         for port in list_port:
 
@@ -1580,13 +1592,30 @@ def run(data_json, list_port):
                     break
 
                 else:
-                    print("Invalid Format of Meter PCB Serial Num,Enter in this Format(Ex.FOR PCB V1.6.1 --- R161XXXX AND FOR PCB V1.6.4 -- P24101301000000100210000001...... etc)")
-                    logging.error(f"Invalid Format of Meter PCB Serial Num at COM{port},Enter in this Format(Ex.FOR PCB V1.6.1 --- R161XXXX AND FOR PCB V1.6.4 -- P24101301000000100210000001...... etc)")
+                    print("Invalid Format of Meter PCB Serial Num,Enter in this Format(Ex.FOR PCB V1.6.1 --- R161XXXX AND FOR PCB V1.6.4 -- P27101301000000100210000001...... etc)")
+                    logging.error(f"Invalid Format of Meter PCB Serial Num at COM{port},Enter in this Format(Ex.FOR PCB V1.6.1 --- R161XXXX AND FOR PCB V1.6.4 -- P27101301000000100210000001...... etc)")
+
+            while True:
+
+                nic_pcb_reenter = input(
+                    "\nRe-Enter NIC PCB serial No for COM{}: ".format(port)
+                )
+
+                if (str(nic_pcb_reenter[0:4]).upper() in ('R154', 'R144')
+                        or str(nic_pcb_reenter[9:16]) == str(data_json.get("NIC_PCB_SFG_PREFIX", 0000000))):
+
+                    reentered_nic_pcbs[port] = nic_pcb_reenter
+                    break
+
+                else:
+                    print("Invalid Format of NIC PCB Serial Num,Enter in this Format(Ex.R154XXXX...... or P27101301000000400310000001 or R144XXXX......etc)")
+                    logging.error(f"Invalid Format of NIC PCB Serial Num at COM{port},Enter in this Format(Ex.R154XXXX...... or P27101301000000400310000001 or R144XXXX......etc)")
     else:
-        fail_messages = ["COM Port is not connected for all ports or meter is not connected"]
+        fail_messages = ["COM Port is not connected or meter is not connected"]
         results.append(fail_messages)
 
     logging.info(f"Again input PCB Serial Verification: {reentered_pcbs}")
+    logging.info(f"Again input NIC PCB Serial Verification: {reentered_nic_pcbs}")
 
     for port in list_port:
         com_port = f"com{port}"
@@ -1594,10 +1623,10 @@ def run(data_json, list_port):
             results.append(fail_messages)
             continue
 
-        entry_found = False
         entry = result_dict.get(com_port, None)
 
         meter_pcb_reenter = reentered_pcbs.get(port, '')
+        nic_pcb_reenter = reentered_nic_pcbs.get(port, '')
         if entry is None:
             print(f"Warning: No result found for COM{port}")
             continue
@@ -1608,36 +1637,38 @@ def run(data_json, list_port):
         # order ever changes.
         target_value = entry['meter_info'].get('Meter PCB Serial No')
 
-        if str(meter_pcb_reenter) == str(target_value):
-            entry['result']['Meter PCB Serial Numebr Check'] = 'pass'
-            entry_found = True
-            # Overall Result hasn't been finalized yet (that happens once,
-            # below, after this whole PCB-check loop) -- so "was the test
-            # otherwise passing" is read directly off whether any step in
-            # entry['result'] is still 'fail', instead of the old
-            # entry[1][-1] == 'pass' check against a not-yet-final value.
+        nic_target_value = entry['meter_info'].get('Nic PCB No')
+
+        meter_pcb_ok = str(meter_pcb_reenter) == str(target_value)
+        nic_pcb_ok = str(nic_pcb_reenter) == str(nic_target_value)
+
+        entry['result']['Meter PCB Serial Numebr Check'] = 'pass' if meter_pcb_ok else 'fail'
+        entry['result']['Nic PCB Serial Number Check'] = 'pass' if nic_pcb_ok else 'fail'
+
+        if meter_pcb_ok and nic_pcb_ok:
+            # Overall Result isn't finalized yet (done below) -- so "was the
+            # test otherwise passing" is read off whether any step is 'fail'.
             if 'fail' not in entry['result'].values():
-                pass_messages = ["PASS: COM{}".format(port)]
-                results.append(pass_messages)
+                results.append(["PASS: COM{}".format(port)])
             else:
-                fail_messages = ["COM Port: {}, Meter test failed".format("COM{}".format(port))]
-                results.append(fail_messages)
-            result_dict[f"com{port}"] = entry
-
-        # -----------------------------------
-        # PCB mismatch case
-        # -----------------------------------
-        if not entry_found:
-            entry = result_dict.get(f"com{port}")
-            entry['result']['Meter PCB Serial Numebr Check'] = 'fail'
-
-            fail_messages = [
-                "COM Port: {}, Fail in PCB Serial No Mismatch between Printed Meter PCB Serial No and Inside Meter PCB Serial No".format(
-                    "COM{}".format(port)
-                )
-            ]
-
-            results.append(fail_messages)
+                results.append(["COM Port: {}, Meter test failed".format("COM{}".format(port))])
+        else:
+            # -----------------------------------
+            # PCB mismatch case
+            # -----------------------------------
+            if not meter_pcb_ok:
+                results.append([
+                    "COM Port: {}, Fail in PCB Serial No Mismatch between Printed Meter PCB Serial No and Inside Meter PCB Serial No".format(
+                        "COM{}".format(port)
+                    )
+                ])
+            if not nic_pcb_ok:
+                results.append([
+                    "COM Port: {}, Fail in NIC PCB Serial No Mismatch between Printed NIC PCB Serial No and Inside NIC PCB Serial No".format(
+                        "COM{}".format(port)
+                    )
+                ])
+        result_dict[f"com{port}"] = entry
 
         # Overall Result is computed once here, from the (possibly just
         # PCB-check-updated) result dict, so it always reflects the final
@@ -1666,7 +1697,7 @@ def run(data_json, list_port):
                 print(f"Error writing Excel log: {str(e)}")
 
 
-    if data_json.get("IS_DATA_CONN", 1) == 1:
+    if data_json.get("IS_DATA_CONN", 0) == 1:
         df_frame = pd.read_excel(bookName)
         print(df_frame)
         try:
@@ -1688,12 +1719,11 @@ def run(data_json, list_port):
                 # if(len(result_dict) != 0):       # if the result file is empty then don't upload to server
                 if len(result_dict) != 0:
 
-
+                    # for uploADING DATA OF MCT TO DIRECT CLOUD
+                # ****************************************************************************************
 
                     import boto3
                     from botocore.exceptions import NoCredentialsError
-
-                    
 
 
                     def upload_to_aws(local_folder, bucket, s3_file,sub_folder, file_time,folder_name1):
@@ -1780,11 +1810,17 @@ def run(data_json, list_port):
             print(f"Error writing DB log: {str(e)}")
             logging.error(f"Error writing DB log: {str(e)}")
 
-    elif data_json.get("IS_DATA_CONN", 1) == 0:
+    else:
         try:
             if len(result_dict) != 0:
+
+                # for uploADING DATA OF MCT TO DIRECT CLOUD
+            # ****************************************************************************************
+
                 import boto3
                 from botocore.exceptions import NoCredentialsError
+
+
                 def upload_to_aws(local_folder, bucket, s3_file,sub_folder, file_time,folder_name1):
                     s3 = boto3.client('s3', aws_access_key_id=ACCESS_KEY,aws_secret_access_key=SECRET_KEY)
                     cpu_serial_num = get_bios_serial()
@@ -1899,7 +1935,15 @@ def run(data_json, list_port):
     print("\n========== FINAL RESULTS ==========\n")
     print(msg_text)
     # easygui.msgbox(msg_text, "PCT Test Results")
-    easygui.textbox("PCT Test Results", "Result Summary", msg_text)
+    # easygui.textbox("PCT Test Results", "Result Summary", msg_text)
+    tb = easygui.textbox("PCT Test Results", "Result Summary", msg_text, run=False)
+
+    # 2. Disable editing on the underlying text widget
+    # tb.textArea.config(state="disabled")
+    tb.ui.textArea.config(state="disabled")
+
+    # 3. Display the window
+    tb.run()
     # easygui.msgbox(msg_text, "PCT Failures Detected")
 
 if __name__ == "__main__":
@@ -1923,8 +1967,8 @@ if __name__ == "__main__":
             print(Fore.GREEN + "Configuration Parameters is Loaded...")
             print(Fore.GREEN + Style.RESET_ALL)
             while True:
-                print ("<<<<<<<<<<<<<<<<<<<<<<<<<<<<...............1-Ph PCT(RF CH-9) Tool V 2.22.....................>>>>>>>>>>>>>>>>>>>")
-                logging.info("\n<<<<<<<<<<<<<<<<<<<<<<<<<<<<...............1-Ph PCT(RF CH-9) Tool V 2.22.....................>>>>>>>>>>>>>>>>>>>")
+                print ("<<<<<<<<<<<<<<<<<<<<<<<<<<<<...............1-Ph PCT(RF CH-9) Tool V 2.23.....................>>>>>>>>>>>>>>>>>>>")
+                logging.info("\n<<<<<<<<<<<<<<<<<<<<<<<<<<<<...............1-Ph PCT(RF CH-9) Tool V 2.23.....................>>>>>>>>>>>>>>>>>>>")
                 run(serial_config, port_json.get("com_port", []))
         else:
             print(Fore.RED + "Fixed Serial config is currepted")

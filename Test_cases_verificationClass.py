@@ -1028,6 +1028,40 @@ class TestCasePCTMCT():
             except:    
                 if ((i+1)==self.Len):
                     return self.return_dictionary_value(i,self.Fail)
+
+    def set_gprs_prefix(self):
+        Mode = "MVVNL"
+        print("\nSending command to do Set GPRS Prefix", Mode)
+        for i in range(self.Len):
+            try:
+                mode_resp = self.network_api.set_gprs_prefix(Address(self.METER_ADDRESS), Mode)
+                print("Set GPRS Protocol:",mode_resp)
+                if mode_resp == 'ok' or mode_resp == 'Okay':
+                    return self.return_dictionary_value(i,self.Pass)
+
+                else:
+                    return self.return_dictionary_value(i,self.Fail)
+                
+            except:    
+                if ((i+1)==self.Len):
+                    return self.return_dictionary_value(i,self.Fail)
+
+    def set_gprs_cluster_no(self):
+        cluster = "2"
+        print("\nSending command to do Set GPRS Prefix", cluster)
+        for i in range(self.Len):
+            try:
+                cluster_resp = self.network_api.set_gprs_cluster_no(Address(self.METER_ADDRESS), cluster)
+                print("Set GPRS Cluster number:",cluster_resp)
+                if cluster_resp == 'ok' or cluster_resp == 'Okay':
+                    return self.return_dictionary_value(i,self.Pass)
+
+                else:
+                    return self.return_dictionary_value(i,self.Fail)
+                
+            except:    
+                if ((i+1)==self.Len):
+                    return self.return_dictionary_value(i,self.Fail)
     
     def get_hardware_version(self):
         print("\nSending command to do Verify Hardware version")
